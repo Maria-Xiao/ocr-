@@ -213,9 +213,11 @@ class ResultBox(QWidget):
         """设置显示文本，自动添加千位分隔符。
         如果启用贴合显示框，自动调节字号填满宽度。
         支持括号转负数: (123.12) → -123.12
+        修正误识别小数点: 1.234.56 → 1,234.56
         """
         text = self._convert_parentheses_to_negative(text)
         filtered = self._filter_numeric(text)
+        filtered = self._fix_decimal_points(filtered)
         formatted = self._add_thousand_separator(filtered)
         self._edit.setText(formatted)
         if self._fit_to_box and formatted:
@@ -268,9 +270,27 @@ class ResultBox(QWidget):
     def _convert_parentheses_to_negative(text: str) -> str:
         """将括号包裹的数字转换为负数表示。如 (123.12) → -123.12"""
         import re
-        # 匹配括号包裹的数字（支持千位分隔符和小数）
-        # 例如: (123.45), (1,234.56), (123)
-        return re.sub(r'\((\d[\d,]*\.?\d*)\)', r'-\1', text)
+        # 匹配括号包裹的数字（支持千位分隔符、小数点和多位小数）
+        # 例如: (123.45), (1,234.56), (1.234.56), (123)
+        return re.sub(r'\(([\d,.-]+)\)', r'-\1', text)
+
+    @staticmethod
+    def _fix_decimal_points(text: str) -> str:
+        """修正误识别的小数点：目标数字均为两位小数，
+        小数点只应出现在最后两位数字之前，其余位置的小数点视为
+        千分号被误识别，予以移除（后续由 _add_thousand_separator 重新添加）。
+        例如: 1.234.56 → 1234.56 → 1,234.56
+              1.234.567.89 → 1234567.89 → 1,234,567.89
+        """
+        if not text or '.' not in text:
+            return text
+        parts = text.split('.')
+        # 最后一部分恰好是2位数字 → 这是真正的小数部分
+        if len(parts) >= 2 and len(parts[-1]) == 2 and parts[-1].isdigit():
+            integer_part = ''.join(parts[:-1])  # 移除整数部分中多余的点
+            return integer_part + '.' + parts[-1]
+        # 无法确定小数位，保持原样
+        return text
 
     @staticmethod
     def _filter_numeric(text: str) -> str:
@@ -461,11 +481,13 @@ class ResultBox(QWidget):
     def _on_user_input_fit(self, text: str) -> None:
         """用户手动输入时：实时添加千位分隔符 + 贴合字号。
         支持括号转负数: (123.12) → -123.12
+        修正误识别小数点: 1.234.56 → 1,234.56
         """
         # 去掉可能已有的逗号再重新格式化
         raw = text.replace(",", "")
         raw = self._convert_parentheses_to_negative(raw)
         filtered = self._filter_numeric(raw)
+        filtered = self._fix_decimal_points(filtered)
         formatted = self._add_thousand_separator(filtered)
         if formatted != text:
             # 计算光标新位置
