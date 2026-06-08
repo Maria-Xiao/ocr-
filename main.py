@@ -182,7 +182,11 @@ class AppController:
     # ================================================================
 
     def _do_recognize(self) -> None:
-        """截取识别框捕捉区域并 OCR 识别，自动复制结果到剪贴板。"""
+        """截取识别框捕捉区域并 OCR 识别，自动复制结果到剪贴板。
+        识别前后锁定识别框几何，防止过程中窗口尺寸意外变动。"""
+        # 保存识别框几何，防止识别过程中窗口尺寸变动
+        cap_geo = self._capture_box.geometry()
+
         x, y, w, h = self._capture_box.get_capture_rect()
         result = self._ocr_engine.capture_and_recognize(x, y, w, h)
 
@@ -198,6 +202,15 @@ class AppController:
             self._result_box.clear()
             self._result_box.show_no_text_hint()
             logging.getLogger().info("OCR: no text found.")
+
+        # 恢复识别框几何，防止识别过程中窗口尺寸变动
+        current_geo = self._capture_box.geometry()
+        if current_geo != cap_geo:
+            logging.getLogger().info(
+                "Capture box geometry changed during OCR, restoring: "
+                "%s -> %s", current_geo, cap_geo
+            )
+            self._capture_box.setGeometry(cap_geo)
 
     # ================================================================
     # 操作: 复制
