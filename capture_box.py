@@ -30,11 +30,15 @@ from PyQt5.QtWidgets import (
 # ============================================================
 # 常量
 # ============================================================
-TITLE_BAR_HEIGHT = 36             # 标题栏高度 【v2.1: 26→28→32→36】
-TITLE_BAR_COLOR = QColor(50, 50, 55)       # 深灰底色
-TITLE_TEXT_COLOR = QColor(220, 220, 220)   # 浅色文字
-BORDER_COLOR = QColor(255, 0, 0)           # #FF0000
+TITLE_BAR_HEIGHT = 36
+# --- VS Code 暗色风格 ---
+TITLE_BAR_COLOR = QColor(50, 50, 51)          # #323233 标题栏
+TITLE_BAR_COLOR_BOTTOM = QColor(45, 45, 46)   # 微渐变
+TITLE_TEXT_COLOR = QColor(204, 204, 204)        # #cccccc 文字
+BORDER_COLOR = QColor(0, 122, 204)              # #007acc 蓝色边框
+BORDER_GLOW_COLOR = QColor(0, 122, 204, 30)     # 微发光
 BORDER_WIDTH = 2
+CAPTURE_BG_COLOR = QColor(0, 0, 0, 25)         # 暗遮罩
 DEFAULT_WIDTH = 200
 DEFAULT_HEIGHT = TITLE_BAR_HEIGHT + 30     # 标题栏 + 捕捉区
 MIN_WIDTH = 80
@@ -104,10 +108,11 @@ class CaptureBox(QWidget):
         self._title_label = QLabel(" 识别OCR", self)
         self._title_label.setFixedHeight(TITLE_BAR_HEIGHT)
         self._title_label.setStyleSheet(
-            f"background-color: {TITLE_BAR_COLOR.name()}; "
+            f"background-color: transparent; "
             f"color: {TITLE_TEXT_COLOR.name()}; "
-            f"font-size: 18px; font-weight: bold; "  # 【v2.1: 12→13→15→18px】
-            f"border-top-left-radius: 4px; border-top-right-radius: 4px;"
+            f"font-size: 12px; "
+            f"border-top-left-radius: 3px; border-top-right-radius: 3px;"
+            f"padding-left: 14px;"
         )
         self._title_label.setCursor(Qt.SizeAllCursor)
         self._title_label.setMouseTracking(True)
@@ -145,8 +150,8 @@ class CaptureBox(QWidget):
         self._close_btn.setToolTip("关闭")
         self._close_btn.setStyleSheet(self._btn_style() + """
             QPushButton:hover {
-                background: rgba(255, 60, 60, 200);
-                color: white;
+                background: rgba(244, 71, 71, 0.2);
+                color: #f44747;
             }
         """)
         self._close_btn.setCursor(Qt.PointingHandCursor)
@@ -158,15 +163,15 @@ class CaptureBox(QWidget):
         return """
             QPushButton {
                 background: transparent;
-                color: #cccccc;
+                color: #858585;
                 border: none;
-                border-radius: 3px;
+                border-radius: 4px;
                 font-size: 17px;
                 font-weight: bold;
             }
             QPushButton:hover {
-                background: rgba(255, 255, 255, 30);
-                color: white;
+                background: rgba(255, 255, 255, 0.08);
+                color: #cccccc;
             }
         """
 
@@ -225,22 +230,31 @@ class CaptureBox(QWidget):
     # ================================================================
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        """绘制: 标题栏以下区域 → 透明红色边框 + 缩放手柄。"""
+        """绘制: 标题栏 → 捕捉区遮罩 → 蓝色边框 + 手柄。"""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
         r = self.rect()
 
-        # 捕捉区域（标题栏以下）
+        # --- 标题栏 ---
+        title_rect = QRect(0, 0, r.width(), TITLE_BAR_HEIGHT)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(TITLE_BAR_COLOR)
+        painter.drawRoundedRect(title_rect, 3, 3)
+
+        # --- 捕捉区域遮罩 ---
         capture_rect = QRect(0, TITLE_BAR_HEIGHT,
                              r.width(), r.height() - TITLE_BAR_HEIGHT)
+        painter.setBrush(CAPTURE_BG_COLOR)
+        painter.setPen(Qt.NoPen)
+        painter.drawRect(capture_rect)
 
-        # 红色边框
+        # --- 蓝色边框 ---
         pen = QPen(BORDER_COLOR, BORDER_WIDTH)
         painter.setPen(pen)
         painter.setBrush(Qt.NoBrush)
-        painter.drawRect(capture_rect.adjusted(1, 1, -1, -1))
+        painter.drawRect(capture_rect.adjusted(0, 0, -1, -1))
 
-        # 缩放手柄
+        # --- 缩放手柄 ---
         self._draw_resize_handle(painter, r)
 
     def _draw_resize_handle(self, painter: QPainter, rect: QRect) -> None:
@@ -413,10 +427,10 @@ class CaptureBox(QWidget):
         if self._always_on_top:
             self._pin_btn.setStyleSheet("""
                 QPushButton {
-                    background: rgba(255, 255, 255, 40);
-                    color: white;
-                    border: 1px solid rgba(255,255,255,80);
-                    border-radius: 3px;
+                    background: rgba(0, 122, 204, 0.2);
+                    color: #4fc1ff;
+                    border: 1px solid rgba(0, 122, 204, 0.4);
+                    border-radius: 4px;
                     font-size: 17px;
                 }
             """)

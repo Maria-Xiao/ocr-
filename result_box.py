@@ -21,10 +21,11 @@ from PyQt5.QtCore import (
 from PyQt5.QtGui import (
     QPainter, QPen, QColor, QFont, QPolygon, QPalette,
     QMouseEvent, QPaintEvent, QResizeEvent, QMoveEvent,
+    QTextCharFormat, QSyntaxHighlighter, QTextCursor,
 )
 from PyQt5.QtWidgets import (
     QWidget, QLineEdit, QLabel, QVBoxLayout, QHBoxLayout,
-    QSizePolicy, QApplication,
+    QSizePolicy, QApplication, QTextEdit,
 )
 
 
@@ -33,12 +34,120 @@ from PyQt5.QtWidgets import (
 # ============================================================
 HANDLE_SIZE = 14
 HANDLE_HIT_AREA = 20
-EDGE_MARGIN = 6             # 边缘拖拽触发距离
-HANDLE_COLOR = QColor(100, 100, 100)   # 灰色手柄
-TOAST_NO_TEXT = "识别失败"   # 【v2.1: 原"未识别到文本"】
+EDGE_MARGIN = 6
+# --- VS Code 暗色风格 ---
+HANDLE_COLOR = QColor(62, 62, 66)             # #3e3e42 暗灰手柄
+BORDER_COLOR = QColor(62, 62, 66)              # 细边框
+BORDER_GLOW_COLOR = QColor(62, 62, 66, 30)     # 微弱外层
+BG_COLOR = QColor(30, 30, 30, 248)             # #1e1e1e 编辑器背景
+TOAST_NO_TEXT = "识别失败"
 TOAST_COPIED = "已复制"
+TOAST_NO_TEXT_COLOR = QColor(244, 71, 71)      # VS Code 红
+TOAST_COPIED_COLOR = QColor(78, 201, 176)      # VS Code 绿
 TOAST_NO_TEXT_DURATION = 2000    # ms
 TOAST_COPIED_DURATION = 1500     # ms
+
+
+# ============================================================
+# 语法高亮编辑框
+# ============================================================
+
+class _NumberHighlighter(QSyntaxHighlighter):
+    """数字语法高亮：数字白色、千分号紫色、小数点蓝色。"""
+
+    COLOR_DIGIT = QColor("#d4d4d4")
+    COLOR_COMMA = QColor("#c586c0")
+    COLOR_DOT = QColor("#569cd6")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+    def highlightBlock(self, text: str) -> None:
+        fmt_comma = QTextCharFormat()
+        fmt_comma.setForeground(self.COLOR_COMMA)
+        fmt_dot = QTextCharFormat()
+        fmt_dot.setForeground(self.COLOR_DOT)
+        fmt_digit = QTextCharFormat()
+        fmt_digit.setForeground(self.COLOR_DIGIT)
+
+        # 先给整个块设置默认数字色，防止未覆盖字符（如空格）显示为黑色
+        self.setFormat(0, len(text), fmt_digit)
+
+        for i, ch in enumerate(text):
+            if ch == ',':
+                self.setFormat(i, 1, fmt_comma)
+            elif ch == '.':
+                self.setFormat(i, 1, fmt_dot)
+
+
+class SyntaxLineEdit(QTextEdit):
+    """支持数字语法高亮的单行编辑框。"""
+
+    textChanged = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptRichText(False)
+        self.setUndoRedoEnabled(False)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setTabChangesFocus(True)
+        self.setLineWrapMode(QTextEdit.NoWrap)
+        self.document().setDocumentMargin(3)
+        # 居中
+        from PyQt5.QtGui import QTextOption
+        option = QTextOption()
+        option.setAlignment(Qt.AlignCenter)
+        self.document().setDefaultTextOption(option)
+        # 高亮器
+        self._highlighter = _NumberHighlighter(self.document())
+        # 信号转发
+        self.document().contentsChange.connect(self._on_content_change)
+        # 初始高度
+        self._update_height()
+
+    def _update_height(self) -> None:
+        """根据当前字体计算合适高度。"""
+        from PyQt5.QtGui import QFontMetrics
+        fm = QFontMetrics(self.currentFont())
+        h = fm.height() + 10  # 上下各留 5px
+        self.setFixedHeight(max(28, h))
+
+    def setFont(self, font) -> None:
+        super().setFont(font)
+        self._update_height()
+
+    def _on_content_change(self, pos, removed, added):
+        self.textChanged.emit(self.toPlainText())
+
+    def text(self) -> str:
+        return self.toPlainText()
+
+    def setText(self, text: str) -> None:
+        self.setPlainText(text)
+
+    def get_text(self) -> str:
+        return self.toPlainText()
+
+    def clear(self) -> None:
+        self.setPlainText("")
+
+    def cursorPosition(self) -> int:
+        return self.textCursor().position()
+
+    def setCursorPosition(self, pos: int) -> None:
+        cursor = self.textCursor()
+        cursor.setPosition(pos)
+        self.setTextCursor(cursor)
+
+    def blockSignals(self, blocked: bool) -> None:
+        self.document().blockSignals(blocked)
+
+    def setAlignment(self, align) -> None:
+        from PyQt5.QtGui import QTextOption
+        option = QTextOption()
+        option.setAlignment(align)
+        self.document().setDefaultTextOption(option)
 
 
 # ============================================================
@@ -86,15 +195,15 @@ class ResultBox(QWidget):
             | Qt.Tool
             | Qt.NoDropShadowWindowHint
         )
-        self.setAttribute(Qt.WA_TranslucentBackground, False)  # 显示框不透明
+        self.setAttribute(Qt.WA_TranslucentBackground, True)  # 开启透明以绘制圆角
         self.setMouseTracking(True)
         self.setMinimumSize(50, 25)
 
         # 默认尺寸
-        w, h = 200, 30
+        w, h = 200, 32
         if self._config:
             w = self._config.get("result_box", "width") or 200
-            h = self._config.get("result_box", "height") or 30
+            h = self._config.get("result_box", "height") or 32
         self.resize(w, h)
 
     # ================================================================
@@ -108,11 +217,10 @@ class ResultBox(QWidget):
         self._layout.setContentsMargins(3, 2, HANDLE_SIZE + 3, 2)
         self._layout.setSpacing(0)
 
-        # 文本编辑框
-        self._edit = QLineEdit(self)
-        self._edit.setPlaceholderText("...")
+        # 文本编辑框（语法高亮）
+        self._edit = SyntaxLineEdit(self)
         self._edit.setAlignment(Qt.AlignCenter)
-        self._edit.setFrame(False)
+        self._edit.setFrameShape(QTextEdit.NoFrame)
         self._edit.textChanged.connect(self._on_text_changed)
         # 用户手动输入时也自动贴合
         self._edit.textChanged.connect(self._on_user_input_fit)
@@ -153,8 +261,8 @@ class ResultBox(QWidget):
         self._fit_to_box = self._config.get("appearance", "fit_to_box") or False
 
     def _apply_default_appearance(self) -> None:
-        """应用默认外观。"""
-        self.apply_appearance("微软雅黑", 20, "#000000", "#FFFFFF", 100)
+        """应用默认外观（VS Code 暗色风格）。"""
+        self.apply_appearance("Consolas", 20, "#d4d4d4", "#1e1e1e", 98)
 
     def apply_appearance(self, family: str, size: int,
                          fg_color: str, bg_color: str,
@@ -180,11 +288,12 @@ class ResultBox(QWidget):
 
     def _edit_style(self, fg: str, bg: str) -> str:
         return f"""
-            QLineEdit {{
+            QTextEdit {{
                 color: {fg};
-                background-color: {bg};
+                background-color: transparent;
                 border: none;
                 padding: 0px;
+                selection-background-color: rgba(38, 79, 120, 0.6);
             }}
         """
 
@@ -311,12 +420,12 @@ class ResultBox(QWidget):
     # ================================================================
 
     def show_no_text_hint(self) -> None:
-        """显示红色提示 "未识别到文本"，约 2 秒后消失。"""
-        self._show_toast(TOAST_NO_TEXT, QColor(255, 0, 0))
+        """显示红色提示 "识别失败"，约 2 秒后消失。"""
+        self._show_toast(TOAST_NO_TEXT, TOAST_NO_TEXT_COLOR)
 
     def show_copied_hint(self) -> None:
         """显示 "已复制" 提示，约 1.5 秒后消失。"""
-        self._show_toast(TOAST_COPIED, QColor(0, 150, 0))
+        self._show_toast(TOAST_COPIED, TOAST_COPIED_COLOR)
 
     def _show_toast(self, text: str, color: QColor) -> None:
         """显示 Toast 提示文字。
@@ -350,20 +459,26 @@ class ResultBox(QWidget):
     # ================================================================
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        """绘制边框和缩放手柄。"""
+        """绘制 VS Code 风格：暗色背景 + 细边框 + 灰手柄。"""
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
 
         r = self.rect()
+        bg_rect = r.adjusted(1, 1, -1, -1)
 
-        # 灰色细边框
-        pen = QPen(QColor(180, 180, 180), 1)
+        # --- 暗色背景 ---
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(BG_COLOR)
+        painter.drawRoundedRect(bg_rect, 3, 3)
+
+        # --- 细边框 ---
+        pen = QPen(BORDER_COLOR, 1)
         painter.setPen(pen)
         painter.setBrush(Qt.NoBrush)
-        painter.drawRect(r.adjusted(0, 0, -1, -1))
+        painter.drawRoundedRect(bg_rect, 3, 3)
 
-        # 缩放手柄（右下角灰色三角）
+        # --- 缩放手柄 ---
         self._draw_resize_handle(painter, r)
 
     def _draw_resize_handle(self, painter: QPainter, rect: QRect) -> None:
@@ -502,6 +617,7 @@ class ResultBox(QWidget):
             self._edit.setText(formatted)
             self._edit.setCursorPosition(new_pos)
             self._edit.blockSignals(False)
+            self._edit._highlighter.rehighlight()
         if self._fit_to_box and formatted:
             self._auto_fit_font(formatted)
 

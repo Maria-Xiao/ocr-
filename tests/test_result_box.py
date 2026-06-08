@@ -47,7 +47,7 @@ class TestResultBoxDefaults(unittest.TestCase):
     def test_created_with_default_size(self):
         g = self.box.get_geometry()
         self.assertEqual(g[2], 200)
-        self.assertEqual(g[3], 30)
+        self.assertEqual(g[3], 32)
 
     def test_default_text_empty(self):
         self.assertEqual(self.box.get_text(), "")

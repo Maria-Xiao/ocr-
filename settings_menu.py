@@ -40,13 +40,116 @@ AVAILABLE_FONTS = [
 
 AVAILABLE_ENGINES = ["Tesseract", "PaddleOCR"]
 
-# 颜色调色板（12-16 常用色）
+# 颜色调色板
 COLOR_PALETTE = [
-    "#000000", "#FFFFFF", "#FF0000", "#00FF00", "#0000FF",
-    "#FFFF00", "#FF00FF", "#00FFFF", "#808080", "#C0C0C0",
-    "#800000", "#008000", "#000080", "#808000", "#800080",
-    "#008080", "#FFA500", "#A52A2A",
+    "#d4d4d4", "#1e1e1e", "#007acc", "#cccccc", "#ffffff",
+    "#f44747", "#4ec9b0", "#ffaa00", "#569cd6",
+    "#FF0000", "#00FF00", "#0000FF", "#FFFF00", "#FF00FF",
+    "#808080", "#C0C0C0", "#000000", "#252526",
 ]
+
+# 深色主题样式表
+VSCODE_THEME_STYLE = """
+    QDialog {
+        background-color: #252526;
+        color: #cccccc;
+    }
+    QGroupBox {
+        border: 1px solid #3e3e42;
+        border-radius: 3px;
+        margin-top: 12px;
+        padding-top: 16px;
+        color: #cccccc;
+        font-weight: normal;
+    }
+    QGroupBox::title {
+        subcontrol-origin: margin;
+        left: 12px;
+        padding: 0 6px;
+    }
+    QLabel {
+        color: #cccccc;
+    }
+    QComboBox, QSpinBox {
+        background: #3c3c3c;
+        color: #d4d4d4;
+        border: 1px solid #3e3e42;
+        border-radius: 2px;
+        padding: 4px 8px;
+        min-width: 120px;
+    }
+    QComboBox:hover, QSpinBox:hover {
+        border-color: #007acc;
+    }
+    QComboBox:focus, QSpinBox:focus {
+        border-color: #007acc;
+    }
+    QComboBox::drop-down {
+        border: none;
+        padding-right: 6px;
+    }
+    QComboBox QAbstractItemView {
+        background: #333333;
+        color: #d4d4d4;
+        selection-background-color: #094771;
+        border: 1px solid #3e3e42;
+    }
+    QLineEdit {
+        background: #3c3c3c;
+        color: #d4d4d4;
+        border: 1px solid #3e3e42;
+        border-radius: 2px;
+        padding: 4px 8px;
+    }
+    QLineEdit:hover {
+        border-color: #007acc;
+    }
+    QLineEdit:focus {
+        border-color: #007acc;
+    }
+    QPushButton {
+        background: #0e639c;
+        color: #ffffff;
+        border: none;
+        border-radius: 2px;
+        padding: 6px 16px;
+    }
+    QPushButton:hover {
+        background: #1177bb;
+    }
+    QCheckBox {
+        color: #cccccc;
+    }
+    QCheckBox::indicator {
+        width: 16px;
+        height: 16px;
+        background: #3c3c3c;
+        border: 1px solid #555555;
+        border-radius: 2px;
+    }
+    QCheckBox::indicator:checked {
+        background: #007acc;
+        border-color: #007acc;
+    }
+    QSlider::groove:horizontal {
+        border: 1px solid #3e3e42;
+        height: 4px;
+        background: #2d2d2d;
+        border-radius: 2px;
+    }
+    QSlider::handle:horizontal {
+        background: #007acc;
+        border: none;
+        width: 14px;
+        height: 14px;
+        margin: -6px 0;
+        border-radius: 7px;
+    }
+    QSlider::sub-page:horizontal {
+        background: rgba(0, 122, 204, 0.4);
+        border-radius: 2px;
+    }
+"""
 
 VERSION = "1.0.0"
 
@@ -159,6 +262,7 @@ class SettingsDialog(QDialog):
             self.windowFlags()
             & ~Qt.WindowContextHelpButtonHint
         )
+        self.setStyleSheet(VSCODE_THEME_STYLE)
 
         self._layout = QVBoxLayout(self)
         self._layout.setSpacing(8)
@@ -260,7 +364,7 @@ class SettingsDialog(QDialog):
 
         about_label = QLabel(f"财务数字离线 OCR 工具 v{VERSION}")
         about_label.setAlignment(Qt.AlignCenter)
-        about_label.setStyleSheet("color: #999;")
+        about_label.setStyleSheet("color: #858585; font-size: 11px;")
         other_layout.addWidget(about_label)
 
         other_group.setLayout(other_layout)

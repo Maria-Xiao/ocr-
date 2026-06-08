@@ -34,12 +34,12 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "move_to_cursor": "F4",
     },
     "appearance": {
-        "font_family": "微软雅黑",
+        "font_family": "Consolas",
         "font_size": 20,
-        "font_color": "#000000",
-        "background_color": "#FFFFFF",
-        "opacity": 100,
-        "fit_to_box": True,   # 贴合显示框：默认启用
+        "font_color": "#d4d4d4",       # VS Code 文字色
+        "background_color": "#1e1e1e",  # VS Code 编辑器背景
+        "opacity": 98,                  # 近乎不透明
+        "fit_to_box": True,             # 贴合显示框：默认启用
     },
     "ocr_engine": "Tesseract",
 }

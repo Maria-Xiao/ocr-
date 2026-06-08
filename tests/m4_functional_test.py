@@ -40,7 +40,7 @@ def test_defaults():
     print(f"  size: {g[2]}x{g[3]}")
     print(f"  text: {repr(box.get_text())}")
     print(f"  opacity: {box.opacity}")
-    assert g[2] == 200 and g[3] == 30
+    assert g[2] == 200 and g[3] == 32
     assert box.get_text() == ""
     box.close()
     box.deleteLater()
