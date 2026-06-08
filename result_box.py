@@ -212,7 +212,9 @@ class ResultBox(QWidget):
     def set_text(self, text: str) -> None:
         """设置显示文本，自动添加千位分隔符。
         如果启用贴合显示框，自动调节字号填满宽度。
+        支持括号转负数: (123.12) → -123.12
         """
+        text = self._convert_parentheses_to_negative(text)
         filtered = self._filter_numeric(text)
         formatted = self._add_thousand_separator(filtered)
         self._edit.setText(formatted)
@@ -261,6 +263,14 @@ class ResultBox(QWidget):
         # 整数部分加逗号
         integer = re.sub(r"(\d)(?=(\d{3})+$)", r"\1,", integer)
         return sign + integer + (decimal or "")
+
+    @staticmethod
+    def _convert_parentheses_to_negative(text: str) -> str:
+        """将括号包裹的数字转换为负数表示。如 (123.12) → -123.12"""
+        import re
+        # 匹配括号包裹的数字（支持千位分隔符和小数）
+        # 例如: (123.45), (1,234.56), (123)
+        return re.sub(r'\((\d[\d,]*\.?\d*)\)', r'-\1', text)
 
     @staticmethod
     def _filter_numeric(text: str) -> str:
@@ -449,9 +459,12 @@ class ResultBox(QWidget):
             self._config.set("result_box", "height", self.height())
 
     def _on_user_input_fit(self, text: str) -> None:
-        """用户手动输入时：实时添加千位分隔符 + 贴合字号。"""
+        """用户手动输入时：实时添加千位分隔符 + 贴合字号。
+        支持括号转负数: (123.12) → -123.12
+        """
         # 去掉可能已有的逗号再重新格式化
         raw = text.replace(",", "")
+        raw = self._convert_parentheses_to_negative(raw)
         filtered = self._filter_numeric(raw)
         formatted = self._add_thousand_separator(filtered)
         if formatted != text:
